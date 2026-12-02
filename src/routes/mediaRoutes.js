@@ -1,9 +1,15 @@
 const express = require('express');
 const multer = require('multer');
-const sharp = require('sharp');
+let sharp = null;
+
+try {
+  sharp = require('sharp');
+} catch {
+  console.warn('[WARN] Sharp unavailable on this runtime');
+}
 
 // Avoid retaining image file handles during processing.
-sharp.cache(false);
+if (sharp) sharp.cache(false);
 const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -77,6 +83,15 @@ router.post(
   '/admin/media/upload',
   protect,
   editor,
+  (req, res, next) => {
+    if (!sharp || process.env.MEDIA_UPLOADS_DISABLED === 'true') {
+      return res.status(503).json({
+        success: false,
+        message: 'Media uploads temporarily unavailable'
+      });
+    }
+    next();
+  },
   (req, res, next) => {
     upload(req, res, error => {
       if (error) {
