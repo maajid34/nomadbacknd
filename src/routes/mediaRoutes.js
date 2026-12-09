@@ -1,15 +1,6 @@
 const express = require('express');
 const multer = require('multer');
-let sharp = null;
-
-try {
-  sharp = require('sharp');
-} catch {
-  console.warn('[WARN] Sharp unavailable on this runtime');
-}
-
-// Avoid retaining image file handles during processing.
-if (sharp) sharp.cache(false);
+// Browser-prepared WebP image uploads.
 const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -99,7 +90,7 @@ router.post(
   protect,
   editor,
   (req, res, next) => {
-    if (!sharp || process.env.MEDIA_UPLOADS_DISABLED === 'true') {
+    if (process.env.MEDIA_UPLOADS_DISABLED === 'true') {
       return res.status(503).json({
         success: false,
         message: 'Media uploads temporarily unavailable'
@@ -182,35 +173,44 @@ router.post(
       let thumbnailPath = null;
 
       if (mediaType === 'IMAGE') {
-        try {
-          await sharp(file.path, {
-            limitInputPixels: 40000000
-          }).rotate().resize({
-            width: 1920,
-            height: 1920,
-            fit: 'inside',
-            withoutEnlargement: true
-          }).webp({
-            quality: 85
-          }).toFile(destination);
 
-          thumbnailPath = 'thumbnails/' + id + '.webp';
+        // NOMADS_BROWSER_WEBP_UPLOAD_V1
 
-          generated.push(thumbnailPath);
-
-          await sharp(destination).resize({
-            width: 400,
-            height: 300,
-            fit: 'inside',
-            withoutEnlargement: true
-          }).webp({
-            quality: 75
-          }).toFile(storage.resolveFile(thumbnailPath));
-        } catch {
-          return fail(res, 415, 'Image processing failed');
+        if (detected.mime !== 'image/webp') {
+          return fail(
+            res, 415,
+            'Upload a browser-prepared WebP image'
+          );
         }
-      } else {
+
+        const imageBytes = await fs.readFile(file.path);
+
+        if (
+          imageBytes.length < 12 ||
+          imageBytes.length > 10 * 1048576 ||
+          imageBytes.toString('ascii', 0, 4) !== 'RIFF' ||
+          imageBytes.toString('ascii', 8, 12) !== 'WEBP' ||
+          imageBytes.readUInt32LE(4) + 8 !== imageBytes.length
+        ) {
+          return fail(res, 415, 'Invalid WebP image');
+        }
+
         await fs.copyFile(file.path, destination);
+
+        // Compatibility preview copy; no server resizing.
+        thumbnailPath = 'thumbnails/' + id + '.webp';
+
+        generated.push(thumbnailPath);
+
+        await fs.copyFile(
+          file.path,
+          storage.resolveFile(thumbnailPath)
+        );
+
+      } else {
+
+        await fs.copyFile(file.path, destination);
+
       }
 
       const stat = await fs.stat(destination);
