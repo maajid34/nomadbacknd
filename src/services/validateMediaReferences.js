@@ -21,7 +21,10 @@ async function validate(Model, payload, previous = {}) {
 
       const record = await Media.findOne({
         _id: id,
-        archived: false
+        archived: false,
+        deletionState: {
+          $nin: ['DELETION_PENDING', 'DELETED']
+        }
       });
 
       if (!record) {
@@ -31,6 +34,23 @@ async function validate(Model, payload, previous = {}) {
       const expected = [
         'documents', 'profileDocument'
       ].includes(field) ? 'DOCUMENT' : 'IMAGE';
+
+      if (record.storageProvider === 'R2') {
+
+        const moduleCategories = {
+          Program: 'programs',
+          Project: 'projects',
+          News: 'news'
+        };
+
+        if (
+          !moduleCategories[Model.modelName] ||
+          record.category !==
+            moduleCategories[Model.modelName]
+        ) {
+          throw new Error('INVALID_BODY');
+        }
+      }
 
       if (record.mediaType !== expected) {
         throw new Error('INVALID_BODY');
