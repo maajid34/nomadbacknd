@@ -81,7 +81,41 @@ app.use('/api', require('./routes/dashboardRoutes'));
 app.use('/api', require('./routes/mediaRoutes'));
 app.use('/api', require('./routes/messageRoutes'));
 app.use('/api', require('./routes/activityRoutes'));
+app.use('/api', require('./routes/publicationDocumentRoutes'));
+app.use('/api/admin/publications/:id/cover', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: req => req.method !== 'POST'
+}));
+app.use('/api', require('./routes/publicationCoverRoutes'));
+app.use('/api', require('./routes/publicPublicationRoutes'));
 app.use('/api', require('./routes/contentRoutes'));
+
+// NOMADS_PUBLICATIONS_INTEGRATION_V1
+
+app.use(
+  '/api/admin/publications/:id/document',
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: 'Too many document upload requests'
+    }
+  })
+);
+
+app.use('/api', require('./routes/publicationRoutes'));
+app.use('/api', require('./routes/publicationUploadRoutes'));
+app.use('/api', require('./routes/publicationPublishingRoutes'));
+app.use('/api', require('./routes/publicationRecoveryRoutes'));
+
+// END NOMADS_PUBLICATIONS_INTEGRATION_V1
+
 
 app.use((req, res) => {
   res.status(404).json({

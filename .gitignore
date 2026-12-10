@@ -37,3 +37,6 @@ npm-audit-*.json
 
 .DS_Store
 Thumbs.db
+
+# NOMADS private publication documents
+/private-storage/
